@@ -25,6 +25,7 @@ const ICONS: Record<string, string> = {
   open: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>',
   raw: '<polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline>',
   outline: '<line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>',
+  chevron: '<polyline points="6 9 12 15 18 9"></polyline>',
   fold: '<polyline points="7 11 12 6 17 11"></polyline><polyline points="7 17 12 12 17 17"></polyline>',
   theme: '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="19.78" x2="19.78" y2="20.78"></line>',
   print: '<polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect>'
@@ -249,10 +250,11 @@ export async function mountOrgShell(options: ShellOptions): Promise<HTMLElement>
     const badge = item.todoState
       ? `<span class="org-toc-badge ${item.isDone ? 'org-todo-done' : 'org-todo-active'}">${escapeHtml(item.todoState)}</span>`
       : '';
+    const id = escapeHtml(item.id);
     tocHtml += `
-      <li class="org-toc-item org-toc-level-${item.level}" data-target="${item.id}">
-        <a href="#${item.id}" class="org-toc-link" title="${escapeHtml(item.title)}">
-          ${badge}<span>${escapeHtml(item.title)}</span>
+      <li class="org-toc-item org-toc-level-${item.level}" data-target="${id}">
+        <a href="#${id}" class="org-toc-link" title="${escapeHtml(item.title)}" aria-expanded="true" aria-controls="${id}">
+          ${icon('chevron')}${badge}<span>${escapeHtml(item.title)}</span>
         </a>
       </li>
     `;
@@ -296,7 +298,34 @@ export async function mountOrgShell(options: ShellOptions): Promise<HTMLElement>
 
   initSidebarResizer(resizer, tocSidebar, settings.sidebarWidth);
 
-  const sections = Array.from(document.querySelectorAll<HTMLElement>('.org-section'));
+  const sections = Array.from(mainContent.querySelectorAll<HTMLElement>('.org-section'));
+  const outlineLinks = new Map<string, HTMLAnchorElement>();
+  tocSidebar.querySelectorAll<HTMLAnchorElement>('.org-toc-link').forEach(link => {
+    const id = link.getAttribute('aria-controls');
+    if (id) outlineLinks.set(id, link);
+  });
+
+  function setSectionFolded(section: HTMLElement, folded: boolean): void {
+    section.classList.toggle('org-folded', folded);
+    outlineLinks.get(section.id)?.setAttribute('aria-expanded', String(!folded));
+  }
+
+  function updateOutlineVisibility(): void {
+    let foldedLevel: number | undefined;
+    for (const { id, level } of result.toc) {
+      if (foldedLevel !== undefined && level <= foldedLevel) {
+        foldedLevel = undefined;
+      }
+      const link = outlineLinks.get(id);
+      const item = link?.closest('li');
+      if (!item) continue;
+
+      item.hidden = foldedLevel !== undefined;
+      if (!item.hidden && link?.getAttribute('aria-expanded') === 'false') {
+        foldedLevel = level;
+      }
+    }
+  }
 
   // In overlay mode (narrow windows) the panel would cover the article,
   // so start closed there regardless of the desktop preference.
@@ -308,8 +337,9 @@ export async function mountOrgShell(options: ShellOptions): Promise<HTMLElement>
   if (sessionState && sessionState.foldedSectionIds) {
     sessionState.foldedSectionIds.forEach(id => {
       const sec = document.getElementById(id);
-      if (sec) sec.classList.add('org-folded');
+      if (sec) setSectionFolded(sec, true);
     });
+    updateOutlineVisibility();
   }
 
   function persistSessionState(): void {
@@ -328,7 +358,8 @@ export async function mountOrgShell(options: ShellOptions): Promise<HTMLElement>
       if ((event.target as HTMLElement).closest('a')) return;
       const section = heading.closest<HTMLElement>('.org-section');
       if (section) {
-        section.classList.toggle('org-folded');
+        setSectionFolded(section, !section.classList.contains('org-folded'));
+        updateOutlineVisibility();
         persistSessionState();
       }
     });
@@ -364,10 +395,8 @@ export async function mountOrgShell(options: ShellOptions): Promise<HTMLElement>
   let allCollapsed = false;
   document.getElementById('org-btn-fold-all')?.addEventListener('click', () => {
     allCollapsed = !allCollapsed;
-    sections.forEach(sec => {
-      if (allCollapsed) sec.classList.add('org-folded');
-      else sec.classList.remove('org-folded');
-    });
+    sections.forEach(sec => setSectionFolded(sec, allCollapsed));
+    updateOutlineVisibility();
     const foldLabel = document.getElementById('org-fold-label');
     if (foldLabel) foldLabel.textContent = allCollapsed ? t('expandAll') : t('collapseAll');
     persistSessionState();
@@ -401,21 +430,58 @@ export async function mountOrgShell(options: ShellOptions): Promise<HTMLElement>
     document.getElementById('btn-open-another')?.addEventListener('click', options.onOpenAnother);
   }
 
-  // 8. TOC link smooth scrolling
-  document.querySelectorAll<HTMLAnchorElement>('.org-toc-link').forEach(link => {
+  let outlineJump: { section: HTMLElement; from: number; to: number } | undefined;
+  window.addEventListener('scrollend', () => {
+    if (outlineJump) outlineJump.from = outlineJump.to;
+  });
+
+  function currentSection(scrollMargin: number): HTMLElement | undefined {
+    if (isRawView) return;
+
+    // Keep the selected heading current during smooth scrolling and at the document end.
+    if (outlineJump) {
+      const { section, from, to } = outlineJump;
+      const scrollY = window.scrollY;
+      if (scrollY >= Math.min(from, to) - 1 && scrollY <= Math.max(from, to) + 1) {
+        return section;
+      }
+    }
+
+    const readingLine = Math.max(scrollMargin, topbar.getBoundingClientRect().bottom) + 1;
+    for (let i = sections.length - 1; i >= 0; i--) {
+      const { top, bottom } = sections[i].getBoundingClientRect();
+      if (top <= readingLine && bottom > readingLine) return sections[i];
+    }
+  }
+
+  // 8. Fold or unfold the selected section and scroll to its heading.
+  outlineLinks.forEach((link, targetId) => {
     link.addEventListener('click', (event) => {
       event.preventDefault();
-      const targetId = link.getAttribute('href')?.slice(1);
-      if (!targetId) return;
       const targetEl = document.getElementById(targetId);
       if (!targetEl) return;
-      let parentSec: HTMLElement | null = targetEl;
-      while (parentSec) {
-        if (parentSec.classList.contains('org-folded')) {
-          parentSec.classList.remove('org-folded');
+
+      const scrollMargin = parseFloat(getComputedStyle(targetEl).scrollMarginTop) || 0;
+      const current = currentSection(scrollMargin);
+      const goingToAncestor = current !== targetEl && targetEl.contains(current ?? null);
+      let reveal = goingToAncestor || isRawView || targetEl.classList.contains('org-folded');
+      let ancestor = targetEl.parentElement?.closest<HTMLElement>('.org-section');
+      while (ancestor) {
+        if (ancestor.classList.contains('org-folded')) {
+          setSectionFolded(ancestor, false);
+          reveal = true;
         }
-        parentSec = parentSec.parentElement ? parentSec.parentElement.closest('.org-section') : null;
+        ancestor = ancestor.parentElement?.closest<HTMLElement>('.org-section');
       }
+      if (isRawView) toggleRawView(false);
+      setSectionFolded(targetEl, !reveal);
+      updateOutlineVisibility();
+      persistSessionState();
+      const scroller = document.scrollingElement ?? document.documentElement;
+      const from = window.scrollY;
+      const targetTop = from + targetEl.getBoundingClientRect().top - scrollMargin;
+      const to = Math.max(0, Math.min(targetTop, scroller.scrollHeight - scroller.clientHeight));
+      outlineJump = { section: targetEl, from, to };
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (overlayMode()) {
         tocSidebar.classList.add('org-toc-hidden');

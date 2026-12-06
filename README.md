@@ -129,7 +129,7 @@ A sticky top toolbar is provided on every rendered page with one-click actions:
 - Automatically parses all document headings and generates a hierarchical outline in the sidebar.
 - **Scroll-Spy Tracking**: As you scroll through the article, the corresponding section in the sidebar highlights dynamically.
 - **Resizable Sidebar**: Drag the divider between the outline and the article to set any outline width you like (20% of the window by default). Double-click the divider or press `Home` to restore the default; arrow keys nudge it when the divider is focused.
-- **Smooth Navigation**: Clicking any outline entry smoothly scrolls to that section. If the target section is folded, it automatically unfolds so content is immediately visible.
+- **Navigation and Folding**: Click an outline entry to jump to its heading and fold or unfold the section. Subheadings in the outline open and close with their parent section. When you are at a subheading, clicking an ancestor jumps there and keeps it open.
 
 ### 4. Full Org-mode Core Syntax Coverage
 
