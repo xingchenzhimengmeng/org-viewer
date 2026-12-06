@@ -37,7 +37,7 @@ function slugify(text: string): string {
     .trim()
     .replace(/<[^>]+>/g, '') // remove HTML tags
     .replace(/\[#[A-Z]\]/g, '') // remove priority
-    .replace(/[:\/\\?#\[\]@!$&'()*+,;=]/g, '')
+    .replace(/[:\/\\?#\[\]@!$&'()*+,;=<>"]/g, '')
     .replace(/\s+/g, '-')
     .replace(/^-+|-+$/g, '') || 'section';
 }

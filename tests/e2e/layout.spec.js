@@ -190,6 +190,160 @@ suite('Unified rendering and resizable outline', () => {
     }
   });
 
+
+  it('aligns the selected outline heading below the sticky toolbar', async () => {
+    const browser = await chromium.launch({ headless: true, executablePath: chromePath });
+    try {
+      const documentText = [
+        '* Overview',
+        ...Array(40).fill('\nIntroductory paragraph.'),
+        '* Parent section',
+        '** Nested destination',
+        '* Following section',
+        ...Array(40).fill('\nSupporting paragraph.'),
+      ].join('\n');
+
+      for (const width of [1440, 800]) {
+        const page = await browser.newPage({ viewport: { width, height: 700 } });
+        try {
+          await page.goto(BASE + '/src/ui/viewer/viewer.html');
+          await page.fill('#paste-input', documentText);
+          await page.click('#btn-render-paste');
+          const sidebar = page.locator('#org-toc-sidebar');
+          if (await sidebar.evaluate(element => element.classList.contains('org-toc-hidden'))) {
+            await page.click('#org-btn-outline');
+          }
+
+          const link = page.getByRole('link', { name: 'Nested destination', exact: true });
+          const position = await link.evaluate(element => new Promise((resolve, reject) => {
+            const timeout = window.setTimeout(() => reject(new Error('Outline scroll did not finish')), 3000);
+            window.addEventListener('scrollend', () => {
+              window.clearTimeout(timeout);
+              const section = document.getElementById(element.getAttribute('href').slice(1));
+              const heading = section.querySelector('.org-heading');
+              resolve({
+                headingTop: heading.getBoundingClientRect().top,
+                toolbarBottom: document.querySelector('.org-topbar').getBoundingClientRect().bottom,
+              });
+            }, { once: true });
+            element.click();
+          }));
+          const gap = position.headingTop - position.toolbarBottom;
+          assert.ok(Math.abs(gap - 8) <= 1, 'At ' + width + 'px the heading is ' + gap + 'px below the toolbar');
+        } finally {
+          await page.close();
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('hides folded subheadings in the outline and preserves their fold state', async () => {
+    const browser = await chromium.launch({ headless: true, executablePath: chromePath });
+    try {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await openViewerPastePage(context, '* Parent\nParent body.\n** Child\nChild body.\n**** Grandchild\nGrandchild body.\n** Sibling\n* Following section');
+      const parentLink = page.getByRole('link', { name: 'Parent', exact: true });
+      const childLink = page.getByRole('link', { name: 'Child', exact: true, includeHidden: true });
+      const grandchildLink = page.getByRole('link', { name: 'Grandchild', exact: true, includeHidden: true });
+      const siblingLink = page.getByRole('link', { name: 'Sibling', exact: true, includeHidden: true });
+      const nextLink = page.getByRole('link', { name: 'Following section', exact: true });
+      const childBody = page.getByText('Child body.', { exact: true });
+
+      await parentLink.click();
+      assert.equal(await parentLink.getAttribute('aria-expanded'), 'false');
+      assert.equal(await childLink.isVisible(), false);
+      assert.equal(await grandchildLink.isVisible(), false);
+      assert.equal(await nextLink.isVisible(), true);
+      assert.equal(await childBody.isVisible(), false);
+
+      await parentLink.click();
+      assert.equal(await childLink.isVisible(), true);
+      assert.equal(await grandchildLink.isVisible(), true);
+      assert.equal(await parentLink.getAttribute('aria-expanded'), 'true');
+      assert.equal(await childLink.getAttribute('aria-expanded'), 'true');
+      assert.equal(await childBody.isVisible(), true);
+
+      await childLink.press('Enter');
+      assert.equal(await childLink.getAttribute('aria-expanded'), 'false');
+      assert.equal(await childBody.isVisible(), false);
+      assert.equal(await grandchildLink.isVisible(), false);
+      assert.equal(await siblingLink.isVisible(), true);
+
+      await parentLink.click();
+      assert.equal(await parentLink.getAttribute('aria-expanded'), 'true');
+      await parentLink.click();
+      assert.equal(await childLink.isVisible(), false);
+      await parentLink.click();
+      assert.equal(await childLink.isVisible(), true);
+      assert.equal(await childLink.getAttribute('aria-expanded'), 'false');
+      assert.equal(await grandchildLink.isVisible(), false);
+
+      await childLink.click();
+      assert.equal(await grandchildLink.isVisible(), true);
+      assert.equal(await childLink.getAttribute('aria-expanded'), 'true');
+      assert.equal(await childBody.isVisible(), true);
+
+      await page.locator('.org-heading').getByText('Child', { exact: true }).click();
+      assert.equal(await childLink.getAttribute('aria-expanded'), 'false');
+      assert.equal(await childBody.isVisible(), false);
+      assert.equal(await grandchildLink.isVisible(), false);
+
+      await page.click('#org-btn-fold-all');
+      assert.equal(await parentLink.getAttribute('aria-expanded'), 'false');
+      assert.equal(await childLink.isVisible(), false);
+      assert.equal(await nextLink.isVisible(), true);
+      await page.click('#org-btn-fold-all');
+      assert.equal(await parentLink.getAttribute('aria-expanded'), 'true');
+      assert.equal(await grandchildLink.isVisible(), true);
+      assert.equal(await childLink.getAttribute('aria-expanded'), 'true');
+      assert.equal(await childBody.isVisible(), true);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('jumps from the current subheading to an ancestor before allowing it to fold', async () => {
+    const browser = await chromium.launch({ headless: true, executablePath: chromePath });
+    try {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 700 } });
+      const text = [
+        '* Parent',
+        ...Array(30).fill('\nParent paragraph.'),
+        '** Child',
+        ...Array(30).fill('\nChild paragraph.'),
+        '*** Grandchild',
+        '* Following section',
+        ...Array(30).fill('\nFollowing paragraph.'),
+      ].join('\n');
+      const page = await openViewerPastePage(context, text);
+      const parent = page.getByRole('link', { name: 'Parent', exact: true });
+      const child = page.getByRole('link', { name: 'Child', exact: true });
+      const grandchild = page.getByRole('link', { name: 'Grandchild', exact: true });
+
+      await grandchild.click();
+      await parent.click();
+      assert.equal(await parent.getAttribute('aria-expanded'), 'true');
+      assert.equal(await grandchild.isVisible(), true);
+
+      await parent.press('Enter');
+      assert.equal(await parent.getAttribute('aria-expanded'), 'false');
+      assert.equal(await child.isVisible(), false);
+
+      await parent.click();
+      await child.evaluate(link => new Promise(resolve => {
+        window.addEventListener('scrollend', () => resolve(), { once: true });
+        document.getElementById(link.getAttribute('aria-controls')).scrollIntoView({ behavior: 'instant' });
+      }));
+      await parent.click();
+      assert.equal(await parent.getAttribute('aria-expanded'), 'true');
+      assert.equal(await child.isVisible(), true);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('ships the same shell inside the packaged extension viewer', async (t) => {
     const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
     const unpacked = path.resolve(`dist/org-viewer-v${manifest.version}`);

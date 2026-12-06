@@ -2,8 +2,8 @@
 
 .org-toc-sidebar {
   position: sticky;
-  top: 48px;
-  height: calc(100vh - 48px);
+  top: var(--org-topbar-height);
+  height: calc(100vh - var(--org-topbar-height));
   width: var(--org-sidebar-width);
   background-color: var(--org-canvas-subtle);
   border-right: 1px solid var(--org-border);
@@ -106,6 +106,14 @@ body.org-resizing .org-content-container {
   text-overflow: ellipsis;
 }
 
+.org-toc-link > svg {
+  flex-shrink: 0;
+}
+
+.org-toc-link[aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+
 .org-toc-link:hover {
   background-color: var(--org-border);
   text-decoration: none;
@@ -137,7 +145,7 @@ body.org-resizing .org-content-container {
   .org-toc-sidebar {
     position: fixed;
     left: 0;
-    top: 48px;
+    top: var(--org-topbar-height);
     z-index: 999;
     box-shadow: 2px 0 12px rgba(0, 0, 0, 0.1);
   }

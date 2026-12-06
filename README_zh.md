@@ -59,12 +59,12 @@
 
 ### 第 1 步：在 Chrome 中安装扩展
 
-1. 下载并解压：[插件发行版][https://github.com/xingchenzhimengmeng/org-viewer/archive/refs/tags/v1.1.0.zip]
-2. 打开 Google Chrome 浏览器，在地址栏输入 `chrome://extensions/` 并按回车进入扩展管理页面。
-3. 在页面右上角，打开 **「开发者模式」 (Developer mode)** 开关。
-4. 点击左上角的 **「加载已解压的扩展程序」 (Load unpacked)** 按钮。
-5. 在弹出的文件选择框中，选中本插件根目录（即包含 `manifest.json` 的目录）。
-6. 此时扩展列表中将出现 **Org Viewer** 图标，安装完成！
+1. 从 GitHub Releases 下载并解压已构建的 `org-viewer-v*.zip`。
+   如果克隆了仓库或下载了 GitHub 源码压缩包，请在项目根目录依次运行 `npm install` 和 `npm run build`。构建产物位于 `dist/org-viewer-v<version>/`，其中 `<version>` 对应 `manifest.json` 中的版本。
+2. 打开 `chrome://extensions/`，开启 **开发者模式**。
+3. 点击 **加载已解压的扩展程序**，选择解压后的发布目录或构建生成的目录。所选目录应包含 `manifest.json`。
+
+源码需要先构建，因为 Chrome 加载的是生成的 JavaScript 文件，例如后台 Service Worker 依赖的 `src/utils/org.js`。
 
 ---
 
@@ -128,7 +128,7 @@
 - 自动递归扫描文档中的全部标题，并在左侧生成悬浮可折叠的树状大纲。
 - **滚动监听（Scroll-Spy）**：阅读文章时，大纲中对应当前屏幕位置的章节项会自动高亮指示。
 - **宽度可调节**：拖拽大纲与正文之间的分隔条即可自由调整大纲宽度（默认占窗口宽度的 20%）；双击分隔条或按 `Home` 键恢复默认宽度，聚焦分隔条时也可用方向键微调。
-- **平滑定位**：点击大纲项即可平滑滑动跳转至对应章节。如果目标章节当前处于折叠状态，扩展会自动将其展开以保证内容可见。
+- **定位与折叠**：点击大纲项可跳转到对应标题，并折叠或展开该章节。大纲中的子标题会随父章节一起展开或隐藏。阅读子标题时，点击上级标题会跳转过去并保持该章节展开。
 
 ### 4. 全套 Org-mode 核心语法覆盖
 
