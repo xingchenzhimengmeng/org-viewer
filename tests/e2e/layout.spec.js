@@ -190,6 +190,56 @@ suite('Unified rendering and resizable outline', () => {
     }
   });
 
+
+  it('aligns the selected outline heading below the sticky toolbar', async () => {
+    const browser = await chromium.launch({ headless: true, executablePath: chromePath });
+    try {
+      const documentText = [
+        '* Overview',
+        ...Array(40).fill('\nIntroductory paragraph.'),
+        '* Parent section',
+        '** Nested destination',
+        ...Array(40).fill('\nSupporting paragraph.'),
+      ].join('\n');
+
+      for (const width of [1440, 800]) {
+        const page = await browser.newPage({ viewport: { width, height: 700 } });
+        try {
+          await page.goto(BASE + '/src/ui/viewer/viewer.html');
+          await page.fill('#paste-input', documentText);
+          await page.click('#btn-render-paste');
+          await page.locator('.org-heading').filter({ hasText: 'Parent section' }).evaluate(heading => heading.click());
+          const sidebar = page.locator('#org-toc-sidebar');
+          if (await sidebar.evaluate(element => element.classList.contains('org-toc-hidden'))) {
+            await page.click('#org-btn-outline');
+          }
+
+          const link = page.getByRole('link', { name: 'Nested destination', exact: true });
+          const position = await link.evaluate(element => new Promise((resolve, reject) => {
+            const timeout = window.setTimeout(() => reject(new Error('Outline scroll did not finish')), 3000);
+            window.addEventListener('scrollend', () => {
+              window.clearTimeout(timeout);
+              const section = document.getElementById(element.getAttribute('href').slice(1));
+              const heading = section.querySelector('.org-heading');
+              resolve({
+                headingTop: heading.getBoundingClientRect().top,
+                toolbarBottom: document.querySelector('.org-topbar').getBoundingClientRect().bottom,
+              });
+            }, { once: true });
+            element.click();
+          }));
+          const gap = position.headingTop - position.toolbarBottom;
+          assert.ok(Math.abs(gap - 8) <= 1, 'At ' + width + 'px the heading is ' + gap + 'px below the toolbar');
+        } finally {
+          await page.close();
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
+
   it('ships the same shell inside the packaged extension viewer', async (t) => {
     const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
     const unpacked = path.resolve(`dist/org-viewer-v${manifest.version}`);

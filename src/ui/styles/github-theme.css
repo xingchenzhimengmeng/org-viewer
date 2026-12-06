@@ -91,6 +91,7 @@ body.org-viewer-mounted {
 }
 
 .org-viewer-root {
+  --org-topbar-height: 48px;
   font-family: var(--org-font-family);
   font-size: 16px;
   line-height: 1.6;
@@ -111,7 +112,7 @@ body.org-viewer-mounted {
   position: sticky;
   top: 0;
   z-index: 1000;
-  height: 48px;
+  height: var(--org-topbar-height);
   background-color: var(--org-canvas-subtle);
   border-bottom: 1px solid var(--org-border);
   display: flex;
@@ -247,6 +248,11 @@ body.org-viewer-mounted {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Keep outline and fragment targets clear of the sticky toolbar. */
+.org-section {
+  scroll-margin-top: calc(var(--org-topbar-height) + 8px);
 }
 
 /* Headings and Fold Toggle */
