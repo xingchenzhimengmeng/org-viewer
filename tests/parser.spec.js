@@ -18,6 +18,19 @@ describe('Org-mode Compiler & Parser', () => {
     assert.match(res.html, /<h6 class="org-heading"/);
   });
 
+  it('keeps the arrow in heading text and generates matching section and heading IDs', () => {
+    const title = 'Draft -> Review / Workflow';
+    const listItem = '草稿已提交，等待审核。';
+    const res = compileOrg(`*** ${title}\n- ${listItem}`);
+    const [item] = res.toc;
+
+    assert.strictEqual(item.title, title);
+    assert.doesNotMatch(item.id, /[<>"]/);
+    assert(res.html.includes(`data-level="3" id="${item.id}"><h3 class="org-heading" id="heading-${item.id}"><span`));
+    assert(res.html.includes(`class="org-heading-content">${title}</span>`));
+    assert(res.html.includes(`<li>${listItem}</li>`));
+  });
+
   it('detects default TODO keywords', () => {
     const fixture = fs.readFileSync('tests/fixtures/02-todo-default.org', 'utf8');
     const res = compileOrg(fixture);
