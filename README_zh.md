@@ -59,12 +59,12 @@
 
 ### 第 1 步：在 Chrome 中安装扩展
 
-1. 下载并解压：[插件发行版][https://github.com/xingchenzhimengmeng/org-viewer/archive/refs/tags/v1.1.0.zip]
-2. 打开 Google Chrome 浏览器，在地址栏输入 `chrome://extensions/` 并按回车进入扩展管理页面。
-3. 在页面右上角，打开 **「开发者模式」 (Developer mode)** 开关。
-4. 点击左上角的 **「加载已解压的扩展程序」 (Load unpacked)** 按钮。
-5. 在弹出的文件选择框中，选中本插件根目录（即包含 `manifest.json` 的目录）。
-6. 此时扩展列表中将出现 **Org Viewer** 图标，安装完成！
+1. 从 GitHub Releases 下载并解压已构建的 `org-viewer-v*.zip`。
+   如果克隆了仓库或下载了 GitHub 源码压缩包，请在项目根目录依次运行 `npm install` 和 `npm run build`。构建产物位于 `dist/org-viewer-v<version>/`，其中 `<version>` 对应 `manifest.json` 中的版本。
+2. 打开 `chrome://extensions/`，开启 **开发者模式**。
+3. 点击 **加载已解压的扩展程序**，选择解压后的发布目录或构建生成的目录。所选目录应包含 `manifest.json`。
+
+源码需要先构建，因为 Chrome 加载的是生成的 JavaScript 文件，例如后台 Service Worker 依赖的 `src/utils/org.js`。
 
 ---
 

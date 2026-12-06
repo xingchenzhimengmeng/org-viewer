@@ -103,6 +103,9 @@ console.log('[3/4] Verifying extension package integrity...');
 const requiredFiles = [
   'manifest.json',
   'src/background/index.js',
+  'src/utils/i18n.js',
+  'src/utils/org.js',
+  'src/ui/shell.js',
   'src/content/detector.js',
   'src/content/renderer.js',
   'src/ui/styles/github-theme.css',

@@ -59,11 +59,12 @@ However, viewing `.org` notes outside Emacs has always been painful:
 
 ### Step 1: Install the Extension in Chrome
 
-1. Open Google Chrome and type `chrome://extensions/` in the address bar, then press Enter.
-2. In the top-right corner, toggle **Developer mode** to ON.
-3. In the top-left corner, click **Load unpacked**.
-4. In the folder picker dialog, select the project root directory (the folder containing `manifest.json`).
-5. **Org Viewer** will now appear in your extensions list!
+1. Download the built `org-viewer-v*.zip` asset from GitHub Releases and extract it.
+   If you cloned the repository or downloaded a GitHub source archive, run `npm install` and then `npm run build` from the project root. Use the generated `dist/org-viewer-v<version>/` directory, where `<version>` is the version in `manifest.json`.
+2. Open `chrome://extensions/` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the extracted release folder or the generated distribution folder containing `manifest.json`.
+
+The source tree requires a build because Chrome loads generated JavaScript, including the background worker’s `src/utils/org.js` dependency.
 
 ---
 
